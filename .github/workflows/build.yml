@@ -1,0 +1,55 @@
+name: Build and Release
+on:
+  push: {branches: [main]}
+permissions: {contents: write}
+env:
+  DEFINES: --dart-define=API_KEY=${{ vars.FIREBASE_API_KEY }} --dart-define=PROJECT_ID=${{ vars.FIREBASE_PROJECT_ID }}
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - run: |
+          flutter create --platforms=android --org com.ahmed --project-name kids_guard .
+          M=android/app/src/main
+          cp native/*.kt $M/kotlin/com/ahmed/kids_guard/
+          cp native/AndroidManifest.xml $M/
+          mkdir -p $M/res/xml && cp native/guard.xml $M/res/xml/
+          flutter pub get
+          flutter build apk --release $DEFINES
+          cp build/app/outputs/flutter-apk/app-release.apk KidsGuard.apk
+      - uses: actions/upload-artifact@v4
+        with: {name: apk, path: KidsGuard.apk}
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - shell: bash
+        run: |
+          flutter create --platforms=windows --org com.ahmed --project-name kids_guard .
+          flutter pub get
+          flutter build windows --release $DEFINES
+          cd build/windows/x64/runner/Release && 7z a "$GITHUB_WORKSPACE/KidsGuard-Windows.zip" .
+      - uses: actions/upload-artifact@v4
+        with: {name: win, path: KidsGuard-Windows.zip}
+  release:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {merge-multiple: true}
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: KidsGuard 1.0.${{ github.run_number }}
+          body: ${{ github.event.head_commit.message }}
+          files: |
+            KidsGuard.apk
+            KidsGuard-Windows.zip
