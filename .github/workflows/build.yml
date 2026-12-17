@@ -20,6 +20,7 @@ jobs:
           cp native/AndroidManifest.xml $M/
           mkdir -p $M/res/xml && cp native/guard.xml $M/res/xml/
           flutter pub get
+          sed -i -E '/  windows:|  web:/d' pubspec.yaml
           dart run flutter_launcher_icons
           flutter build apk --release $DEFINES
           cp build/app/outputs/flutter-apk/app-release.apk KidsGuard.apk
@@ -35,6 +36,7 @@ jobs:
         run: |
           flutter create --platforms=windows --org com.ahmed --project-name kids_guard .
           flutter pub get
+          sed -i -E '/android:|min_sdk_android|adaptive_icon|  web:/d' pubspec.yaml
           dart run flutter_launcher_icons
           flutter build windows --release $DEFINES
           cd build/windows/x64/runner/Release && 7z a "$GITHUB_WORKSPACE/KidsGuard-Windows.zip" .
@@ -52,6 +54,7 @@ jobs:
       - run: |
           flutter create --platforms=web --org com.ahmed --project-name kids_guard .
           flutter pub get
+          sed -i -E '/android:|min_sdk_android|adaptive_icon|  windows:/d' pubspec.yaml
           dart run flutter_launcher_icons
           flutter build web --release --base-href "/${{ github.event.repository.name }}/" $DEFINES
       - uses: actions/upload-pages-artifact@v3
