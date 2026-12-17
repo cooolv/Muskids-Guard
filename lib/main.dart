@@ -148,7 +148,21 @@ class _HomeState extends State<Home> {
         body: jsonEncode({'email': mail.trim(), 'password': pass, 'returnSecureToken': true}));
     var res = await call('signInWithPassword');
     if (res.statusCode != 200) res = await call('signUp');
-    if (res.statusCode != 200) return snack('فشل الدخول، راجع البيانات');
+    if (res.statusCode != 200) {
+      final String code = jsonDecode(res.body)['error']?['message'] ?? '${res.statusCode}';
+      final hint = code.contains('API key') || code.contains('API_KEY')
+          ? 'مفتاح Firebase غلط أو ناقص في GitHub Variables'
+          : code.contains('OPERATION_NOT_ALLOWED') || code.contains('CONFIGURATION_NOT_FOUND')
+              ? 'فعّل Email/Password من Firebase Authentication'
+              : code.contains('EMAIL_EXISTS')
+                  ? 'الحساب موجود وكلمة السر غلط'
+                  : code.contains('WEAK_PASSWORD')
+                      ? 'كلمة السر لازم 6 حروف على الأقل'
+                      : code.contains('INVALID_EMAIL')
+                          ? 'الإيميل مكتوب غلط'
+                          : 'فشل الدخول';
+      return snack('$hint\n($code)');
+    }
     final j = jsonDecode(res.body);
     await p.setString('uid', j['localId']);
     await p.setString('refresh', j['refreshToken']);
