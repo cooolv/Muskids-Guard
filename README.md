@@ -4,6 +4,7 @@
 
 **حارس الصغار** تطبيق مفتوح المصدر يساعد العائلات على إدارة وقت استخدام الشاشة وإدارة التطبيقات على أجهزة الأطفال. يدعم التطبيق أجهزة Android وWindows والمنصة الإلكترونية، ويتيح التحكم المحلي والتحكم عن بُعد من خلال Firebase.
 
+
 </div>
 
 **Muskids Guard** is an open-source family screen-time and app-management application for Android, Windows, and the web. It supports both local device controls and remote synchronization through Firebase.
