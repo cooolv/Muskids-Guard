@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -12,6 +12,9 @@ const project = String.fromEnvironment('PROJECT_ID');
 const native = MethodChannel('guard');
 late SharedPreferences p;
 
+bool get isWindows => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+bool get isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
 String get role => p.getString('role') ?? '';
 int get until => p.getInt('until') ?? 0;
 int get now => DateTime.now().millisecondsSinceEpoch;
@@ -19,9 +22,10 @@ int get now => DateTime.now().millisecondsSinceEpoch;
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   p = await SharedPreferences.getInstance();
-  if (Platform.isWindows) await windowManager.ensureInitialized();
+  if (isWindows) await windowManager.ensureInitialized();
   await p.setString('key', apiKey);
   await p.setString('project', project);
+  if (kIsWeb) await p.setString('role', 'parent');
   runApp(MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: ThemeData(colorSchemeSeed: const Color(0xFF5B4BDB), scaffoldBackgroundColor: const Color(0xFFFFF8E7)),
@@ -109,7 +113,7 @@ class _HomeState extends State<Home> {
         await pull();
       } catch (_) {}
     }
-    if (Platform.isWindows && role == 'child') {
+    if (isWindows && role == 'child') {
       final locked = now >= until && !parentOpen;
       if (locked != wasLocked) {
         wasLocked = locked;
@@ -140,7 +144,8 @@ class _HomeState extends State<Home> {
     if (pass == null) return;
     Future<http.Response> call(String a) => http.post(
         Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:$a?key=$apiKey'),
-        body: {'email': mail.trim(), 'password': pass, 'returnSecureToken': 'true'});
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': mail.trim(), 'password': pass, 'returnSecureToken': true}));
     var res = await call('signInWithPassword');
     if (res.statusCode != 200) res = await call('signUp');
     if (res.statusCode != 200) return snack('فشل الدخول، راجع البيانات');
@@ -153,7 +158,7 @@ class _HomeState extends State<Home> {
   }
 
   Future<void> sendApps() async {
-    if (Platform.isAndroid) await run({'installed': (await native.invokeMethod<String>('apps'))!});
+    if (isAndroid) await run({'installed': (await native.invokeMethod<String>('apps'))!});
   }
 
   Future<void> choose(String r) async {
@@ -178,6 +183,15 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) {
+    if (kIsWeb) {
+      if (p.getString('refresh') == null) {
+        return page([
+          const Text('لوحة ولي الأمر', textAlign: TextAlign.center, style: TextStyle(fontSize: 26)),
+          big('🔑 دخول بحساب العيلة', Colors.indigo, login),
+        ]);
+      }
+      parentOpen = true;
+    }
     if (role.isEmpty) {
       return page([
         const Text('الجهاز ده بتاع مين؟', textAlign: TextAlign.center, style: TextStyle(fontSize: 26)),
@@ -209,7 +223,13 @@ class _HomeState extends State<Home> {
         big('➕ $m دقيقة', Colors.teal, () => run({'until': (until > now ? until : now) + m * 60000})),
       big('🔒 اقفل دلوقتي', Colors.redAccent, () => run({'until': 0})),
       big(p.getString('refresh') == null ? '☁️ ربط الحساب للتحكم عن بعد' : '☁️ الحساب مربوط', Colors.indigo, login),
-      if (role == 'child' && Platform.isAndroid) ...[
+      if (kIsWeb)
+        big('🚪 تسجيل الخروج', Colors.grey, () async {
+          await p.clear();
+          await p.setString('role', 'parent');
+          setState(() {});
+        }),
+      if (role == 'child' && isAndroid) ...[
         big('⚙️ تفعيل الحماية', Colors.deepPurple, () async {
           await p.setInt('pause', now + 120000);
           await native.invokeMethod('access');
