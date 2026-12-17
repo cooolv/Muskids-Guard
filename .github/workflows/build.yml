@@ -1,7 +1,7 @@
 name: Build and Release
 on:
   push: {branches: [main]}
-permissions: {contents: write}
+permissions: {contents: write, pages: write, id-token: write}
 env:
   DEFINES: --dart-define=API_KEY=${{ vars.FIREBASE_API_KEY }} --dart-define=PROJECT_ID=${{ vars.FIREBASE_PROJECT_ID }}
 jobs:
@@ -20,6 +20,7 @@ jobs:
           cp native/AndroidManifest.xml $M/
           mkdir -p $M/res/xml && cp native/guard.xml $M/res/xml/
           flutter pub get
+          dart run flutter_launcher_icons
           flutter build apk --release $DEFINES
           cp build/app/outputs/flutter-apk/app-release.apk KidsGuard.apk
       - uses: actions/upload-artifact@v4
@@ -34,10 +35,29 @@ jobs:
         run: |
           flutter create --platforms=windows --org com.ahmed --project-name kids_guard .
           flutter pub get
+          dart run flutter_launcher_icons
           flutter build windows --release $DEFINES
           cd build/windows/x64/runner/Release && 7z a "$GITHUB_WORKSPACE/KidsGuard-Windows.zip" .
       - uses: actions/upload-artifact@v4
         with: {name: win, path: KidsGuard-Windows.zip}
+  web:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - run: |
+          flutter create --platforms=web --org com.ahmed --project-name kids_guard .
+          flutter pub get
+          dart run flutter_launcher_icons
+          flutter build web --release --base-href "/${{ github.event.repository.name }}/" $DEFINES
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: build/web}
+      - id: pages
+        uses: actions/deploy-pages@v4
   release:
     needs: [android, windows]
     runs-on: ubuntu-latest
