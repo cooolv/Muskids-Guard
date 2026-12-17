@@ -44,9 +44,6 @@ jobs:
         with: {name: win, path: KidsGuard-Windows.zip}
   web:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -59,6 +56,13 @@ jobs:
           flutter build web --release --base-href "/${{ github.event.repository.name }}/" $DEFINES
       - uses: actions/upload-pages-artifact@v3
         with: {path: build/web}
+  deploy-web:
+    needs: web
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
       - id: pages
         uses: actions/deploy-pages@v4
   release:
