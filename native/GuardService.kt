@@ -27,6 +27,7 @@ class GuardService : AccessibilityService() {
 
     private val loop = object : Runnable {
         override fun run() {
+            prefs.edit().putLong("flutter.beat", System.currentTimeMillis()).apply()
             if (ticks++ % 10 == 0) sync()
             check()
             handler.postDelayed(this, 1000)

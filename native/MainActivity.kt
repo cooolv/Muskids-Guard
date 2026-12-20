@@ -19,6 +19,13 @@ class MainActivity : FlutterActivity() {
                         .distinct().sorted().joinToString("\n"))
                 }
                 "access" -> { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); result.success(null) }
+                "status" -> {
+                    val en = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+                    val pm = getSystemService(android.os.PowerManager::class.java)
+                    result.success(mapOf("acc" to en.contains("$packageName/"), "battery" to pm.isIgnoringBatteryOptimizations(packageName)))
+                }
+                "battery" -> { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); result.success(null) }
+                "appinfo" -> { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))); result.success(null) }
                 else -> result.notImplemented()
             }
         }
