@@ -154,6 +154,9 @@ Future<void> pull() async {
   for (final k in ['until', 'ask']) {
     if (f[k] != null) await p.setInt(k, int.parse(f[k]['integerValue']));
   }
+  for (final e in {'beat': 'rbeat', 'bat': 'rbat', 'pausedUntil': 'rpause'}.entries) {
+    if (f[e.key] != null) await p.setInt(e.value, int.parse(f[e.key]['integerValue']));
+  }
   for (final k in ['mode', 'apps', 'installed']) {
     if (f[k] != null) await p.setString(k, f[k]['stringValue']);
   }
@@ -425,6 +428,30 @@ class _HomeState extends State<Home> {
     setState(() => parentOpen = true);
   }
 
+  Widget guardBanner() {
+    final beat = p.getInt('rbeat') ?? 0, pausedUntil = p.getInt('rpause') ?? 0, bat = p.getInt('rbat') ?? 1;
+    final mins = (now - beat) ~/ 60000;
+    final ago = mins < 60 ? '$mins دقيقة' : '${mins ~/ 60} ساعة';
+    String icon, text;
+    Color c;
+    if (beat == 0) {
+      icon = '⚪'; c = Colors.grey; text = 'حماية الطفل لسه ما اتفعلتش، افتح التطبيق على موبايله';
+    } else if (now - beat > 150000) {
+      icon = '🔴'; c = Colors.red; text = 'مفيش إشارة من موبايل الطفل من $ago. ممكن النت قاطع أو الحماية اتقفلت';
+    } else if (pausedUntil > now) {
+      icon = '🟠'; c = Colors.orange; text = 'الحماية موقوفة مؤقتًا من موبايل الطفل';
+    } else if (bat == 0) {
+      icon = '🟡'; c = Colors.amber; text = 'الحماية شغالة، لكن البطارية ممكن توقفها. افتح "حماية الطفل" على موبايله';
+    } else {
+      icon = '🟢'; c = Colors.green; text = 'حماية الطفل شغالة';
+    }
+    return Container(
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: c.withOpacity(.16), borderRadius: BorderRadius.circular(20)),
+        child: Row(children: [Text(icon, style: const TextStyle(fontSize: 26)), const SizedBox(width: 10), Expanded(child: Text(text))]));
+  }
+
   void themeSheet() => showModalBottomSheet(
       context: context,
       builder: (c) => Directionality(
@@ -502,6 +529,7 @@ class _HomeState extends State<Home> {
                   pill('🔒 اقفل الآن', Colors.indigo, () => run({'until': 0})),
                 ]),
               ])),
+          if (role != 'child') guardBanner(),
           if (askAt > (p.getInt('askSeen') ?? 0))
             Card(
                 color: Colors.amber.shade100,
